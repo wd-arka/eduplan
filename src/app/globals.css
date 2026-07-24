@@ -1,0 +1,11 @@
+:root {
+  color-scheme: light;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #f6f7fb;
+  color: #172033;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 960px; margin: 0 auto; padding: 48px 24px; }
+.card { background: #fff; border: 1px solid #e3e7ef; border-radius: 16px; padding: 24px; box-shadow: 0 8px 24px rgba(23, 32, 51, 0.06); }

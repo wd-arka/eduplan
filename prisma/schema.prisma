@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model SchoolYear {
+  id        String   @id @default(uuid())
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  groups    Group[]
+  schedules Schedule[]
+}
+
+model Group {
+  id           String     @id @default(uuid())
+  schoolYearId String
+  name         String
+  ageGroup     String?
+  room         String?
+  childrenCount Int?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  schoolYear   SchoolYear @relation(fields: [schoolYearId], references: [id], onDelete: Cascade)
+  scheduleBlocks ScheduleBlock[]
+
+  @@index([schoolYearId])
+}
+
+model Teacher {
+  id        String   @id @default(uuid())
+  firstName String
+  lastName  String
+  initials  String?
+  color     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  scheduleBlocks ScheduleBlock[]
+}
+
+model Schedule {
+  id           String   @id @default(uuid())
+  schoolYearId String
+  weekStart    DateTime
+  version      Int      @default(1)
+  status       String   @default("DRAFT")
+  qualityScore Float?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  schoolYear   SchoolYear @relation(fields: [schoolYearId], references: [id], onDelete: Cascade)
+  blocks       ScheduleBlock[]
+
+  @@index([schoolYearId, weekStart])
+}
+
+model ScheduleBlock {
+  id        String   @id @default(uuid())
+  scheduleId String
+  teacherId String
+  groupId   String
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  blockType String   @default("WORK")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  schedule  Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  teacher   Teacher  @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@index([scheduleId])
+  @@index([teacherId])
+  @@index([groupId])
+}

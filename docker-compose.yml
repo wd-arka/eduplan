@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: eduplan-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: eduplan
+      POSTGRES_PASSWORD: eduplan
+      POSTGRES_DB: eduplan
+    ports:
+      - "5432:5432"
+    volumes:
+      - eduplan_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  eduplan_postgres_data:
