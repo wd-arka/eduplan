@@ -1,0 +1,26 @@
+name: Silnik grafiku
+
+on:
+  push:
+    paths: ["solver/**", ".github/workflows/solver.yml"]
+  pull_request:
+    paths: ["solver/**", ".github/workflows/solver.yml"]
+
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: solver
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python -m eduplan_solver.cli data/przyklad.yaml --excel wynik/grafik.xlsx --czas 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grafik-przyklad
+          path: solver/wynik/grafik.xlsx

@@ -1,0 +1,82 @@
+# Przykładowe przedszkole do prototypu silnika EduPlan 2.0.
+# Skład grup odpowiada założeniom na rok 2026/27 z rozmowy z dyrekcją
+# (1 grupa 3-latków, 1 grupa 4-latków, 1 grupa 5-latków, 3 grupy 6-latków).
+# Nauczyciele, liczby dzieci i profil przyjść są PRZYKŁADOWE, do czasu odpowiedzi dyrekcji.
+
+placowka:
+  nazwa: Przedszkole przykładowe
+  otwarcie: "06:30"
+  zamkniecie: "16:30"
+  krok_minut: 30
+  dni: [Pon, Wt, Śr, Czw, Pt]
+  # Sala, w której rano zbierają się dzieci i po południu łączone są grupy.
+  sala_dyzurna: G4
+  max_dzieci_na_nauczyciela: 25
+  # Jaka część dzieci jest już w przedszkolu od danej godziny (rano).
+  przyjscia:
+    "06:30": 0.08
+    "07:00": 0.20
+    "07:30": 0.45
+    "08:00": 0.80
+    "08:30": 1.00
+  # Jaka część dzieci jest jeszcze w przedszkolu od danej godziny (po południu).
+  wyjscia:
+    "14:00": 1.00
+    "14:30": 0.85
+    "15:00": 0.65
+    "15:30": 0.40
+    "16:00": 0.15
+
+reguly:
+  # Sala własna grupy (poza salą dyżurną): kiedy może się otworzyć i zamknąć.
+  sala_otwarcie_najwczesniej: "07:00"
+  sala_otwarcie_najpozniej: "08:30"
+  sala_zamkniecie_najwczesniej: "15:00"
+  sala_min_godzin: 8
+  # Dniówka nauczyciela przy dzieciach (jeden ciągły blok w ciągu dnia).
+  dniowka_min_godzin: 3
+  dniowka_max_godzin: 8
+  max_nauczycieli_w_sali: 3
+  # Fale przyjść: ilu nauczycieli najwyżej zaczyna o danej godzinie (reguła miękka).
+  fale_przyjsc:
+    "06:30": 1
+    "07:00": 1
+    "07:30": 3
+  # Za wczesną zmianę uznajemy start o tej godzinie lub wcześniej.
+  wczesna_zmiana_do: "07:00"
+  wagi:
+    brak_obsady: 1000        # kara za każde 30 min bez wymaganej obsady
+    odchylenie_pensum: 500   # kara za każde 30 min ponad lub poniżej pensum
+    przekroczenie_fali: 20   # kara za każdą osobę ponad falę przyjść
+    sprawiedliwosc_wczesnych: 15  # kara za największą liczbę wczesnych zmian jednej osoby
+    zmiana_sali: 6           # kara za każde przejście nauczyciela do innej sali w ciągu dnia
+    podzial_godzin: 4        # kara za każde 30 min odchylenia od podziału godzin między grupy
+    sala_otwarta: 3          # nagroda za każde 30 min pracy sali własnej
+    wychowawca_w_grupie: 1   # nagroda za każde 30 min wychowawcy we własnej grupie
+
+grupy:
+  - {id: G1, nazwa: "Grupa 1 (3-latki)", wiek: 3, dzieci: 25}
+  - {id: G2, nazwa: "Grupa 2 (4-latki)", wiek: 4, dzieci: 25}
+  - {id: G3, nazwa: "Grupa 3 (5-latki)", wiek: 5, dzieci: 25}
+  - {id: G4, nazwa: "Grupa 4 (6-latki)", wiek: 6, dzieci: 25}
+  - {id: G5, nazwa: "Grupa 5 (6-latki)", wiek: 6, dzieci: 25}
+  - {id: G6, nazwa: "Grupa 6 (6-latki)", wiek: 6, dzieci: 25}
+
+# pensum: godziny tygodniowo przy dzieciach w grafiku grup.
+# grupy: lista grup albo słownik {grupa: godziny}, gdy godziny są podzielone.
+nauczyciele:
+  - {id: N01, imie: Anna A., pensum: 25, wychowawca: G1, grupy: [G1]}
+  - {id: N02, imie: Beata B., pensum: 25, grupy: [G1]}
+  - {id: N03, imie: Celina C., pensum: 25, wychowawca: G2, grupy: [G2]}
+  - {id: N04, imie: Dorota D., pensum: 24, grupy: [G2], uwagi: "pensum łączone (logopedia poza grafikiem grup)"}
+  - {id: N05, imie: Ewa E., pensum: 25, wychowawca: G3, grupy: [G3]}
+  - {id: N06, imie: Halina H., pensum: 10, grupy: [G3], uwagi: "wicedyrektor, zniżka pensum"}
+  - {id: N07, imie: Karolina K., pensum: 25, grupy: {G2: 10, G3: 15}, uwagi: "nauczyciel chodzący"}
+  - {id: N08, imie: Irena I., pensum: 22, wychowawca: G4, grupy: [G4]}
+  - {id: N09, imie: Joanna J., pensum: 22, grupy: [G4],
+     niedostepnosc: [{dzien: Śr, przed: "08:00"}]}
+  - {id: N10, imie: Lucyna L., pensum: 22, wychowawca: G5, grupy: [G5]}
+  - {id: N11, imie: Marta M., pensum: 22, grupy: [G5]}
+  - {id: N12, imie: Natalia N., pensum: 22, wychowawca: G6, grupy: [G6]}
+  - {id: N13, imie: Olga O., pensum: 22, grupy: [G6],
+     niedostepnosc: [{dzien: Pt, po: "13:00"}]}
