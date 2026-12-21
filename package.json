@@ -3,21 +3,26 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3001",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3002",
     "lint": "next lint",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "test": "vitest"
+    "test": "vitest",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "create-admin": "node scripts/create-admin.mjs",
+    "check": "tsc --noEmit"
   },
   "dependencies": {
     "@prisma/client": "^6.14.0",
     "next": "^15.4.6",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "zod": "^4.0.17"
+    "zod": "^4.0.17",
+    "lucide-react": "^0.468.0",
+    "next-themes": "^0.4.4"
   },
   "devDependencies": {
     "@types/node": "^24.1.0",

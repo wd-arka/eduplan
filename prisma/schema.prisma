@@ -16,24 +16,38 @@ model SchoolYear {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  groups    Group[]
-  schedules Schedule[]
+  groups     Group[]
+  schedules  Schedule[]
+  facilities Facility[]
+  teachers   Teacher[]
 }
 
 model Group {
-  id           String     @id @default(uuid())
-  schoolYearId String
-  name         String
-  ageGroup     String?
-  room         String?
+  id            String   @id @default(uuid())
+  schoolYearId  String
+  name          String
+  groupNumber   Int?
+  ageGroup      String?
+  room          String?
   childrenCount Int?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  schoolYear   SchoolYear @relation(fields: [schoolYearId], references: [id], onDelete: Cascade)
-  scheduleBlocks ScheduleBlock[]
+  schoolYear         SchoolYear               @relation(fields: [schoolYearId], references: [id], onDelete: Cascade)
+  scheduleBlocks     ScheduleBlock[]
+  facilityId         String?
+  openTime           String                   @default("06:30")
+  closeTime          String                   @default("16:30")
+  isActive           Boolean                  @default(true)
+  facility           Facility?                @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  teacherAssignments TeacherGroupAssignment[]
+  dutyDays           GroupDutyDay[]
+  morningDutyFor     FacilityDutyDay[] @relation("MorningDutyGroup")
+  afternoonDutyFor   FacilityDutyDay[] @relation("AfternoonDutyGroup")
 
   @@index([schoolYearId])
+  @@index([facilityId])
+  @@index([groupNumber])
 }
 
 model Teacher {
@@ -46,7 +60,20 @@ model Teacher {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  scheduleBlocks ScheduleBlock[]
+  scheduleBlocks     ScheduleBlock[]
+  schoolYearId       String
+  facilityId         String
+  email              String?
+  phone              String?
+  employmentFraction Float                    @default(1)
+  weeklyHours        Float                    @default(40)
+  pensumHours        Float                    @default(25)
+  schoolYear         SchoolYear               @relation(fields: [schoolYearId], references: [id], onDelete: Restrict)
+  facility           Facility                 @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  groupAssignments   TeacherGroupAssignment[]
+
+  @@index([schoolYearId])
+  @@index([facilityId])
 }
 
 model Schedule {
@@ -59,29 +86,161 @@ model Schedule {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  schoolYear   SchoolYear @relation(fields: [schoolYearId], references: [id], onDelete: Cascade)
-  blocks       ScheduleBlock[]
+  schoolYear SchoolYear      @relation(fields: [schoolYearId], references: [id], onDelete: Cascade)
+  blocks     ScheduleBlock[]
 
   @@index([schoolYearId, weekStart])
 }
 
 model ScheduleBlock {
-  id        String   @id @default(uuid())
+  id         String   @id @default(uuid())
   scheduleId String
-  teacherId String
-  groupId   String
-  dayOfWeek Int
-  startTime String
-  endTime   String
-  blockType String   @default("WORK")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  teacherId  String
+  groupId    String
+  dayOfWeek  Int
+  startTime  String
+  endTime    String
+  blockType  String   @default("WORK")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  schedule  Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  teacher   Teacher  @relation(fields: [teacherId], references: [id], onDelete: Restrict)
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  teacher  Teacher  @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Restrict)
 
   @@index([scheduleId])
   @@index([teacherId])
   @@index([groupId])
+}
+
+model Facility {
+  id           String   @id @default(uuid())
+  schoolYearId String
+  name         String
+  shortName    String?
+  address      String?
+  city         String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  schoolYear SchoolYear @relation(fields: [schoolYearId], references: [id], onDelete: Cascade)
+  groups     Group[]
+  teachers   Teacher[]
+  dutyDays   FacilityDutyDay[]
+
+  @@index([schoolYearId])
+}
+
+model TeacherGroupAssignment {
+  id        String   @id @default(uuid())
+  teacherId String
+  groupId   String
+  role      String   @default("TEACHER")
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  group   Group   @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@unique([teacherId, groupId])
+  @@index([teacherId])
+  @@index([groupId])
+}
+
+model FacilityDutyDay {
+  id                    String   @id @default(uuid())
+  facilityId            String
+  dayOfWeek             Int
+  openTime              String   @default("06:30")
+  closeTime             String   @default("16:30")
+  morningDutyGroupId    String?
+  afternoonDutyGroupId  String?
+  minMorningStaff       Int      @default(1)
+  minAfternoonStaff     Int      @default(1)
+  maxChildrenPerTeacher Int      @default(25)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  facility           Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  morningDutyGroup   Group?    @relation("MorningDutyGroup", fields: [morningDutyGroupId], references: [id], onDelete: SetNull)
+  afternoonDutyGroup Group?    @relation("AfternoonDutyGroup", fields: [afternoonDutyGroupId], references: [id], onDelete: SetNull)
+
+  @@unique([facilityId, dayOfWeek])
+  @@index([facilityId])
+}
+
+model GroupDutyDay {
+  id           String   @id @default(uuid())
+  groupId      String
+  dayOfWeek    Int
+  ownOpenTime  String
+  ownCloseTime String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, dayOfWeek])
+  @@index([groupId])
+}
+
+enum UserRole {
+  ADMIN
+  TESTER
+  VIEWER
+}
+
+model AppUser {
+  id                  String        @id @default(uuid())
+  login               String        @unique
+  displayName         String
+  passwordHash        String
+  role                UserRole      @default(TESTER)
+  isActive             Boolean       @default(true)
+  mustChangePassword   Boolean       @default(true)
+  passwordChangedAt   DateTime?
+  lastLoginAt          DateTime?
+  failedLoginAttempts Int           @default(0)
+  lockedUntil          DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  sessions AuthSession[]
+  auditLogs AuditLog[]
+
+  @@index([isActive, role])
+}
+
+model AuthSession {
+  id             String   @id @default(uuid())
+  sessionKeyHash String   @unique
+  userId         String
+  expiresAt      DateTime
+  lastSeenAt     DateTime @default(now())
+  userAgent      String?
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  action     String
+  entityType String?
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  user AppUser? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
 }
