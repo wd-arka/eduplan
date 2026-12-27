@@ -41,3 +41,16 @@ sale własne czynne jak najdłużej, wychowawca we własnej grupie.
 
 Prototyp na danych przykładowych. Reguły i wagi zostaną dostosowane po odpowiedziach
 dyrekcji i porównaniu z prawdziwym grafikiem.
+
+## Dane przedszkola i porównanie z grafikiem dyrekcji
+
+- `data/przedszkole.yaml` – skład wg grafiku od 16.11.2026 i odpowiedzi dyrekcji (nauczyciele oznaczeni inicjałami, założenia opisane komentarzem `ZAŁOŻENIE`).
+- `data/przedszkole-od-stycznia.yaml` – wariant z dodatkowym wakatem w gr. IV.
+- `data/grafik_dyrekcji.yaml` – grafik ułożony ręcznie, do porównania.
+
+```bash
+python -m eduplan_solver.cli data/przedszkole.yaml --czas 200 \
+  --porownaj data/grafik_dyrekcji.yaml --excel wynik/listopad.xlsx
+```
+
+Nowe reguły: siatka 15 min ze zmianami co 30 min (`krok_zmian_minut`), angielski jako `zajecia_stale` (prowadzący obsadza salę, nauczyciel grupy ma okienko), `max_grup_na_nauczyciela`, `nadgodziny_max_h` oraz zastępstwa doraźne w grupach z wakatem (`zastepstwa_w_grupach`, `zastepstwa_max_h`), liczone osobno od nadgodzin i od limitu grup.

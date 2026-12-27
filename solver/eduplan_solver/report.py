@@ -27,6 +27,8 @@ def shift_text(inst: Instance, segs) -> str:
     out = []
     for sg in segs:
         where = "dyżur" if sg.location == inst.duty_room and len(segs) > 1 else sg.location
+        if sg.kind != "praca":
+            where = f"{sg.kind} {sg.location}"
         out.append(f"{_t(inst, sg.start)}–{_t(inst, sg.end)} {where}")
     return "\n".join(out)
 
@@ -56,7 +58,11 @@ def text_report(inst: Instance, sol: Solution) -> str:
             segs = sol.shifts[t.id][d]
             cells.append(f"{d}: " + (" + ".join(shift_text(inst, [s]) for s in segs) if segs else "wolne"))
         h = sol.teacher_slots[t.id] * per
-        lines.append(f"  {t.name:<{w}}  {h:>4g}/{t.pensum:g} h  " + " | ".join(cells))
+        ex = sol.extra_hours.get(t.id, {})
+        tag = ""
+        if ex.get("zastepstwa"):
+            tag = f" (w tym zastępstwa {ex['zastepstwa']:g} h)"
+        lines.append(f"  {t.name:<{w}}  {h:>4g}/{t.pensum:g} h{tag}  " + " | ".join(cells))
     lines.append("")
     lines.append("Sale własne (otwarcie–zamknięcie):")
     for g, by_day in sol.rooms.items():
@@ -88,14 +94,15 @@ def _head(ws, row, values, col=1):
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
 
-def export_excel(inst: Instance, sol: Solution, path: str | Path) -> Path:
+def export_excel(inst: Instance, sol: Solution, path: str | Path, comparison=None) -> Path:
+    """comparison: opcjonalnie (tytuł, wiersze [(miara, ręczny, silnik)], uwagi[])."""
     per = inst.step / 60
     wb = Workbook()
 
     # 1. Grafik tygodnia
     ws = wb.active
     ws.title = "Grafik tygodnia"
-    ws.cell(row=1, column=1, value=f"Grafik nauczycieli – {inst.name} (PROTOTYP, dane przykładowe)").font = Font(bold=True, size=13)
+    ws.cell(row=1, column=1, value=f"Grafik nauczycieli – {inst.name} (PROTOTYP)").font = Font(bold=True, size=13)
     _head(ws, 3, ["Nauczyciel", "Grupy", *inst.days, "Suma h", "Pensum h", "Różnica h", "Wczesne zmiany"])
     for i, t in enumerate(inst.teachers):
         r = 4 + i
@@ -200,5 +207,24 @@ def export_excel(inst: Instance, sol: Solution, path: str | Path) -> Path:
 
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if comparison:
+        title, rows, notes = comparison
+        wc = wb.create_sheet("Porównanie", 0)
+        wc.cell(row=1, column=1, value=title).font = Font(bold=True, size=13)
+        _head(wc, 3, ["Miara", "Grafik dyrekcji", "Grafik z silnika"])
+        for i, (k, a, b) in enumerate(rows):
+            for j, v in enumerate((k, a, b)):
+                c = wc.cell(row=4 + i, column=1 + j, value=v)
+                c.border = BOX
+                c.alignment = Alignment(wrap_text=True, vertical="top")
+        r = 6 + len(rows)
+        for n in notes:
+            wc.cell(row=r, column=1, value=n).alignment = Alignment(wrap_text=True, vertical="top")
+            wc.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
+            wc.row_dimensions[r].height = 30
+            r += 1
+        wc.column_dimensions["A"].width = 58
+        wc.column_dimensions["B"].width = 42
+        wc.column_dimensions["C"].width = 42
     wb.save(out)
     return out

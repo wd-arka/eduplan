@@ -33,6 +33,14 @@ class Unavailability:
 
 
 @dataclass
+class FixedBlock:
+    day: str
+    start: int
+    end: int
+    group: str
+
+
+@dataclass
 class Teacher:
     id: str
     name: str
@@ -42,6 +50,28 @@ class Teacher:
     homeroom: str | None = None
     unavailable: list[Unavailability] = field(default_factory=list)
     notes: str = ""
+    fixed: list[FixedBlock] = field(default_factory=list)  # stałe godziny ustalone z góry
+    outside_staffing: bool = False  # nie liczy się do obsady (np. nauczyciel współorganizujący)
+    every_day: bool | None = None   # None = według reguły placówki
+    substitute_groups: list[str] | None = None  # grupy, w których może brać zastępstwa doraźne
+    max_extra_h: float | None = None  # maks. godzin ponad pensum (nadgodziny + zastępstwa)
+
+
+@dataclass
+class Event:
+    """Stałe zajęcia w grupie o ustalonej porze.
+
+    kind "angielski": prowadzi go `teacher`, który wtedy zapewnia obsadę sali;
+    nauczyciel grupy ma okienko (czas poza pensum, bez przerywania dniówki).
+    kind "religia" i inne: nauczyciel grupy zostaje w sali, wpis informacyjny.
+    """
+    kind: str
+    group: str
+    day: str
+    start: int
+    end: int
+    teacher: str | None = None
+    label: str = ""
 
 
 @dataclass
@@ -59,6 +89,8 @@ class Instance:
     weights: dict
     groups: list[Group]
     teachers: list[Teacher]
+    shift_step: int = 0  # zmiany zaczynają się i kończą co tyle minut (0 = co krok siatki)
+    events: list[Event] = field(default_factory=list)
 
     # --- siatka czasu ---
     @property
@@ -125,10 +157,18 @@ def parse(raw: dict) -> Instance:
                 after=to_min(u["po"]) if "po" in u else None,
                 whole_day=bool(u.get("caly_dzien", False)),
             ))
+        fixed = []
+        for f in t.get("stale_godziny", []) or []:
+            for d in (f["dni"] if "dni" in f else [f["dzien"]]):
+                fixed.append(FixedBlock(d, to_min(f["od"]), to_min(f["do"]), f["grupa"]))
         teacher = Teacher(
             id=t["id"], name=t.get("imie", t["id"]), pensum=float(t["pensum"]),
             groups=list(gr), group_hours=hours, homeroom=t.get("wychowawca"),
-            unavailable=unav, notes=t.get("uwagi", ""),
+            unavailable=unav, notes=t.get("uwagi", ""), fixed=fixed,
+            outside_staffing=bool(t.get("poza_obsada", False)),
+            every_day=t.get("codziennie"),
+            substitute_groups=t.get("zastepstwa"),
+            max_extra_h=t.get("maks_ponad_pensum"),
         )
         for g in teacher.groups:
             if g not in gids:
@@ -151,7 +191,18 @@ def parse(raw: dict) -> Instance:
         weights=r.get("wagi", {}),
         groups=groups,
         teachers=teachers,
+        shift_step=int(p.get("krok_zmian_minut", 0) or 0),
+        events=[Event(e["typ"], e["grupa"], d, to_min(e["od"]), to_min(e["do"]), e.get("prowadzi"), e.get("opis", ""))
+                for e in (raw.get("zajecia_stale") or []) for d in (e["dni"] if "dni" in e else [e["dzien"]])],
     )
+    tids = {t.id for t in teachers}
+    for e in inst.events:
+        if e.group not in gids:
+            raise InputError(f"Zajęcia {e.kind}: nieznana grupa {e.group}")
+        if e.teacher and e.teacher not in tids:
+            raise InputError(f"Zajęcia {e.kind}: nieznany nauczyciel {e.teacher}")
+        if (e.start - inst.open_min) % inst.step or (e.end - inst.open_min) % inst.step:
+            raise InputError(f"Zajęcia {e.kind} {e.day}: godziny poza siatką {inst.step} min")
     if inst.duty_room not in gids:
         raise InputError(f"Sala dyżurna {inst.duty_room} nie jest grupą")
     if (inst.close_min - inst.open_min) % inst.step:

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from eduplan_solver.data import parse, to_min
+from eduplan_solver.data import load, parse, to_min
 from eduplan_solver.model import balance, solve
 from eduplan_solver.report import export_excel
 
@@ -111,3 +111,27 @@ def test_shortage_is_reported_not_hidden(raw):
     # Brakujące 18 h grupy 6 musi się pokazać: jako godziny ponad pensum albo jako brak obsady.
     assert any((p.kind == "pensum" and p.where == "N14" and p.amount > 0) or
                (p.kind == "brak_obsady" and p.where == "G6") for p in sol.problems)
+
+
+# --- dane przedszkola i porównanie z grafikiem dyrekcji (bez uruchamiania solvera) ---
+from eduplan_solver.compare import comparison_table, load_manual, metrics  # noqa: E402
+
+
+def test_real_data_loads():
+    for f in ("przedszkole.yaml", "przedszkole-od-stycznia.yaml"):
+        inst = load(DATA.parent / f)
+        assert inst.step == 15 and inst.shift_step == 30
+        assert inst.duty_room == "G3"
+        assert any(e.kind == "angielski" for e in inst.events)
+
+
+def test_manual_schedule_metrics():
+    inst = load(DATA.parent / "przedszkole.yaml")
+    m = metrics(inst, load_manual(DATA.parent / "grafik_dyrekcji.yaml"))
+    assert m.hours["T08"] == 34 and m.overtime["T08"] == 12
+    assert m.substitution["T08"] == 12  # godziny w gr. I i II (wakat) i angielski
+    assert m.groups["T08"] == ["G5"]  # zastępstwa nie liczą się do limitu grup
+    assert len(m.double_bookings) == 1 and "Wt 11:00" in m.double_bookings[0]
+    assert not m.coverage_gaps
+    rows = comparison_table(inst, m, m)
+    assert rows[0][1] == rows[0][2]

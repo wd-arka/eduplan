@@ -1,0 +1,93 @@
+# Prawdziwy skład przedszkola wg grafiku „Projekt pracy nauczycieli od 16.11.2026”
+# i odpowiedzi dyrekcji z 27.12.2026. Nauczyciele oznaczeni inicjałami.
+# ZAŁOŻENIA do potwierdzenia przez dyrekcję są opisane komentarzem „ZAŁOŻENIE”.
+
+placowka:
+  nazwa: Przedszkole (dane z grafiku od 16.11.2026)
+  otwarcie: "06:30"
+  zamkniecie: "16:30"
+  krok_minut: 15          # siatka 15 min, bo angielski trwa 15 min
+  krok_zmian_minut: 30    # zmiany i otwarcie sal co 30 min
+  dni: [Pon, Wt, Śr, Czw, Pt]
+  sala_dyzurna: G3        # grupa III otwiera i zamyka (sala przy wejściu, parter)
+  max_dzieci_na_nauczyciela: 25   # pomoc nauczyciela nie liczy się do obsady
+  # ZAŁOŻENIE: profil przyjść i wyjść dobrany tak, by obecny grafik go spełniał.
+  # Dyrekcja nie podała liczby dzieci o poszczególnych godzinach.
+  przyjscia:
+    "06:30": 0.08
+    "07:00": 0.20
+    "07:30": 0.30
+    "08:00": 0.70
+    "08:30": 1.00
+  wyjscia:
+    "14:30": 0.50
+    "15:00": 0.33
+    "15:30": 0.20
+    "16:00": 0.15
+
+reguly:
+  sala_otwarcie_najwczesniej: "07:00"
+  sala_otwarcie_najpozniej: "08:00"
+  sala_zamkniecie_najwczesniej: "15:00"
+  sala_min_godzin: 7          # najkrótsza sala w obecnym grafiku: 8:00–15:00
+  dniowka_min_godzin: 3.5     # odp. 12: najkrótsza ok. 3,5–4 h
+  dniowka_max_godzin: 8       # odp. 15
+  praca_codziennie: true      # odp. 14: bez dnia wolnego (poza zniżkami pensum)
+  max_grup_na_nauczyciela: 2  # odp. 18; zastępstwa doraźne i angielski się nie liczą
+  nadgodziny_max_h: 4         # odp. 10: zwykłe nadgodziny
+  # Wakaty (uzupełnienie 27.12): godziny w tych grupach ponad pensum to zastępstwa doraźne,
+  # liczone osobno od limitu 4 h. Brać je może każdy nauczyciel.
+  zastepstwa_w_grupach: [G1, G2, G6]
+  # Maks. 12 h zastępstw doraźnych na osobę tygodniowo (dyrekcja, 27.12), osobno od 4 h nadgodzin.
+  zastepstwa_max_h: 12
+  max_nauczycieli_w_sali: 2   # odp. 17: wspólny czas niepotrzebny
+  dyzur_dla_wszystkich: false # w sali dyżurnej pracują nauczyciele grupy III
+  wczesna_zmiana_do: "07:00"
+  fale_przyjsc:
+    "06:30": 1
+  wagi:
+    brak_obsady: 1000
+    odchylenie_pensum: 500
+    nadgodziny_w_limicie: 20
+    nadgodziny_ponad_limit: 400
+    dniowka_ponad_max: 300
+    sala_otwarta: 3           # sala czynna dłużej = mniej przechodzenia dzieci (odp. 24)
+    zastepstwa: 15            # godziny ponad pensum w grupach z wakatem liczone jako zastępstwa
+    praca_poza_grupa: 8
+    rownoczesne_otwarcia: 10  # otwieranie i zamykanie sal kolejno co 30 min (odp. 24)
+    sprawiedliwosc_wczesnych: 15
+    zmiana_sali: 6
+
+grupy:
+  - {id: G1, nazwa: "Grupa I (3-latki)", wiek: 3, dzieci: 25}
+  - {id: G2, nazwa: "Grupa II (4-latki)", wiek: 4, dzieci: 25}
+  - {id: G3, nazwa: "Grupa III (5-latki)", wiek: 5, dzieci: 25}
+  # ZAŁOŻENIE: 20 dzieci w grupie IV (odp. 4 nie mówi, w której grupie jest 20).
+  - {id: G4, nazwa: "Grupa IV (6-latki)", wiek: 6, dzieci: 20}
+  - {id: G5, nazwa: "Grupa V (6-latki)", wiek: 6, dzieci: 25}
+  - {id: G6, nazwa: "Grupa VI (6-latki)", wiek: 6, dzieci: 25}
+
+nauczyciele:
+  - {id: T01, imie: M.A., pensum: 25, grupy: [G1]}
+  # Pensum uśrednione 24 h (zajęcia specjalistyczne), potwierdzone 27.12.
+  - {id: T02, imie: M.S., pensum: 24, grupy: [G2]}
+  - {id: T03, imie: M.Ch., pensum: 24, grupy: [G3]}
+  - {id: T04, imie: M.J., pensum: 25, grupy: [G3], uwagi: "prowadzi angielski w gr. I i II"}
+  - {id: T05, imie: A.B., pensum: 22, grupy: [G4]}
+  # ZAŁOŻENIE: pensum 22 h (osoby nie było na liście z odpowiedzi).
+  - {id: T06, imie: K.K., pensum: 22, grupy: [G4]}
+  # Nauczyciel wspomagający (20 h, przypisany do jednego dziecka) nie jest w grafiku.
+  - {id: T08, imie: A.M., pensum: 22, grupy: [G5], uwagi: "prowadzi angielski w gr. IV"}
+  - {id: T09, imie: K.S., pensum: 22, grupy: [G5, G6]}
+  - {id: T10, imie: A.P., pensum: 22, grupy: [G6]}
+  # ZAŁOŻENIE: osoba ze zniżką pracuje tylko swoje 10 h (bez nadgodzin i zastępstw), nie codziennie.
+  - {id: T11, imie: E.G., pensum: 10, grupy: [G6], codziennie: false, zastepstwa: [], maks_ponad_pensum: 0,
+     uwagi: "pensum 22, zniżka 12 h"}
+
+# Angielski: prowadzący zapewnia obsadę, nauczyciel grupy ma okienko (odp. 19).
+# Religia (gr. IV, V, VI, śr. i czw.) nie zmienia obsady, bo nauczyciel zostaje w sali.
+zajecia_stale:
+  - {typ: angielski, grupa: G1, dni: [Czw, Pt], od: "11:00", do: "11:15", prowadzi: T04}
+  - {typ: angielski, grupa: G2, dni: [Czw, Pt], od: "11:15", do: "11:30", prowadzi: T04}
+  - {typ: angielski, grupa: G4, dzien: Wt, od: "11:00", do: "11:30", prowadzi: T08}
+  - {typ: angielski, grupa: G4, dzien: Śr, od: "11:30", do: "12:00", prowadzi: T08}
