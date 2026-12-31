@@ -40,7 +40,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:14p
 .days button[aria-pressed=true] .n{background:#fff}
 .hint{color:var(--mute);font-size:13px}
 .tl{overflow-x:auto}
-.grid{min-width:860px;position:relative}
+.grid{min-width:780px;position:relative}
 .axis{display:grid;grid-template-columns:120px 1fr;font-size:12px;color:var(--mute);height:22px}
 .axis div{position:relative}
 .axis span{position:absolute;transform:translateX(-50%);top:2px}
@@ -69,7 +69,13 @@ background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(
 .now{position:absolute;top:22px;bottom:0;width:0;border-left:2px solid var(--acc);pointer-events:none;display:none}
 aside{display:grid;gap:14px}
 aside h2,.card h2{font-size:16px;margin:0 0 8px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
+#detCard h2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+@media(pointer:coarse){.blk .h{width:22px}.blk{height:36px}.blk:not(.sel){touch-action:pan-x pan-y}.blk.sel .h{background:rgba(255,255,255,.25)}.chip{min-height:40px;padding:8px 12px}}
+@media(max-width:1000px){#detCard{position:fixed;left:8px;right:8px;bottom:8px;z-index:20;box-shadow:0 6px 30px rgba(0,0,0,.35);max-height:46vh;overflow:auto;padding:10px}
+#detCard h2{font-size:14px}body.sheet main{padding-bottom:48vh}#det{grid-template-columns:1fr 1fr;gap:6px}#det .f{grid-template-columns:1fr;gap:2px;font-size:13px}#det .bts{grid-column:1/-1}#det .bts button{flex:1}}
+@media(max-width:600px){dialog .f{grid-template-columns:1fr;gap:4px}header p{font-size:13px;margin:2px 0 8px}.tools button{min-height:38px;padding:6px 10px;font-size:14px}.tabs button{padding:8px 12px}.days button{padding:6px 10px}}
+.track.add{cursor:copy;outline:2px dashed var(--acc);outline-offset:-2px}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:16px;padding:6px 10px;font-size:13px;color:#fff;cursor:grab;touch-action:none;user-select:none;min-height:34px;border:0}
 .chip[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
 .bal{display:grid;gap:7px}
@@ -145,11 +151,13 @@ footer{padding:0 max(2vw,16px) 24px;color:var(--mute);font-size:13px}
 <main id="vDay">
   <section class="card">
     <div class="days" id="days"></div>
+    <div class="chips" id="chips"></div>
+    <p class="hint" id="chipHint">Nowa zmiana: przeciągnij nauczyciela na salę albo stuknij nauczyciela, a potem miejsce w sali.</p>
     <div class="tl"><div class="grid" id="grid"></div></div>
-    <p class="hint">Przeciągnij zmianę, by ją przesunąć lub przenieść do innej sali. Chwyć jej krawędź, by wydłużyć lub skrócić. Nowa zmiana: przeciągnij nauczyciela z panelu na salę. Kliknij zajęcia, by je zmienić.</p>
+    <p class="hint">Przeciągnij zmianę, by ją przesunąć lub przenieść do innej sali; jej krawędź wydłuża lub skraca. Na telefonie najpierw stuknij zmianę, potem ją przeciągnij; stuknięcie zmiany otwiera też jej godziny do wpisania. Stuknij zajęcia, by je zmienić.</p>
   </section>
   <aside>
-    <section class="card" id="detCard" hidden><h2>Zaznaczona zmiana</h2><div class="det" id="det"></div></section>
+    <section class="card" id="detCard" hidden><h2>Zaznaczona zmiana <button id="detX" aria-label="Zamknij" style="min-height:34px;padding:2px 10px">Zamknij</button></h2><div class="det" id="det"></div></section>
     <section class="card" id="sugCard" hidden><h2>Podpowiedzi zastępstw</h2><div class="sug" id="sug"></div></section>
     <section class="card"><h2 id="issH">Uwagi</h2><ul class="iss" id="iss"></ul></section>
     <section class="card">
@@ -157,7 +165,6 @@ footer{padding:0 max(2vw,16px) 24px;color:var(--mute);font-size:13px}
       <div class="bal" id="bal"></div>
       <div class="legend"><span><i style="background:var(--teal)"></i>pensum</span><span><i style="background:var(--acc)"></i>nadgodziny</span><span><i style="background:#8a63c9"></i>zastępstwa doraźne</span><span><i style="background:var(--bad)"></i>ponad limit</span></div>
     </section>
-    <section class="card"><h2>Nauczyciele</h2><div class="chips" id="chips"></div><p class="hint">Przeciągnij na salę, by dodać zmianę (4 h).</p></section>
   </aside>
 </main>
 
@@ -245,7 +252,7 @@ const KEY='eduplan-edytor-v1';
 let st;
 try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){st=null}
 if(!st||!st.shifts)st=seed();
-let undo=[],redo=[],sel=null,selT=null;
+let undo=[],redo=[],sel=null,selT=null,addT=null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const snap=()=>JSON.stringify({...st,view:undefined});
 function commit(before){undo.push(before);if(undo.length>80)undo.shift();redo=[];save();render()}
@@ -410,10 +417,12 @@ function render(){
     const sc=v=>v/mx*100;
     return `<div class="bl" data-t="${t.id}" title="${esc(t.ini)}: pensum ${t.pensum} h, nadgodziny ${h(x.reg)} h, zastępstwa ${h(x.sub)} h"><b>${esc(t.ini)}</b><div class="bar"><i style="width:${sc(base)}%;background:var(--teal)"></i><i style="left:${sc(base)}%;width:${sc(x.reg)}%;background:${over?'var(--bad)':'var(--acc)'}"></i><i style="left:${sc(base+x.reg)}%;width:${sc(x.sub)}%;background:${over?'var(--bad)':'#8a63c9'}"></i><span class="pm" style="left:${sc(t.pensum*60)}%"></span></div><span class="v">${h(x.tot)}/${t.pensum}${x.absent?' *':''}</span></div>`}).join('')
     +(st.teachers.some(t=>c.hours[t.id].absent)?'<p class="hint" style="margin:4px 0 0">* nieobecność w tym tygodniu</p>':'');
-  $('chips').innerHTML=st.teachers.map(t=>`<button class="chip" data-chip="${t.id}" aria-pressed="${selT===t.id}" style="background:${t.color}">${esc(t.ini)}</button>`).join('');
+  $('chipHint').textContent=addT?`Stuknij miejsce w sali, by dodać zmianę ${T(addT)?.ini} (4 h). Stuknij nauczyciela ponownie, by anulować.`:'Nowa zmiana: przeciągnij nauczyciela na salę albo stuknij nauczyciela, a potem miejsce w sali.';
+  document.querySelectorAll('.track').forEach(t=>t.classList.toggle('add',!!addT));
+  $('chips').innerHTML=st.teachers.map(t=>`<button class="chip" data-chip="${t.id}" aria-pressed="${addT===t.id}" style="background:${t.color}">${esc(t.ini)}</button>`).join('');
   // szczegóły
   const s=st.shifts.find(x=>x.id===sel&&x.d===d);
-  $('detCard').hidden=!s;
+  $('detCard').hidden=!s;document.body.classList.toggle('sheet',!!s);$('detX').onclick=()=>{sel=null;render()};
   if(s){$('det').innerHTML=`<div class="f"><label for="dsT">Nauczyciel</label><select id="dsT">${st.teachers.map(t=>`<option value="${t.id}"${t.id===s.t?' selected':''}>${esc(t.ini)}</option>`).join('')}</select></div>
    <div class="f"><label for="dsR">Sala</label><select id="dsR">${st.rooms.map(r=>`<option value="${r.id}"${r.id===s.r?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div>
    <div class="f"><label for="dsA">Od</label><input id="dsA" type="time" step="900" value="${hm(s.a).padStart(5,'0')}"></div>
@@ -477,9 +486,10 @@ $('grid').addEventListener('pointerdown',e=>{
   const evEl=e.target.closest('.ev');if(evEl){openEv(evEl.dataset.ev);return}
   const b=e.target.closest('.blk');if(!b)return;
   const s=st.shifts.find(x=>x.id===b.dataset.s);
+  if(e.pointerType!=='mouse'&&sel!==s.id){sel=s.id;selT=null;render();return}
   const mode=e.target.classList.contains('l')?'l':e.target.classList.contains('r')?'r':'m';
   drag={s,mode,x0:e.clientX,a0:s.a,b0:s.b,r0:s.r,el:b,moved:false,before:snap()};
-  b.setPointerCapture(e.pointerId);e.preventDefault();
+  try{b.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();
 });
 $('grid').addEventListener('pointermove',e=>{
   if(!drag)return;const tr=drag.el.parentElement;
@@ -508,18 +518,25 @@ $('grid').addEventListener('keydown',e=>{const b=e.target.closest('.blk');if(!b)
 // nauczyciel z panelu na salę
 let cd=null;
 $('chips').addEventListener('pointerdown',e=>{const c=e.target.closest('.chip');if(!c)return;
-  const t=T(c.dataset.chip);cd={t,x:e.clientX,y:e.clientY,g:null};c.setPointerCapture(e.pointerId)});
+  const t=T(c.dataset.chip);cd={t,x:e.clientX,y:e.clientY,g:null};try{c.setPointerCapture(e.pointerId)}catch(_){}});
 $('chips').addEventListener('pointermove',e=>{if(!cd)return;
   if(!cd.g&&Math.hypot(e.clientX-cd.x,e.clientY-cd.y)>6){cd.g=document.createElement('div');cd.g.className='ghost';cd.g.style.background=cd.t.color;cd.g.textContent=cd.t.ini+' · 4 h';document.body.append(cd.g)}
   if(cd.g){cd.g.style.left=e.clientX+8+'px';cd.g.style.top=e.clientY+8+'px'}});
 $('chips').addEventListener('pointerup',e=>{if(!cd)return;const c=cd;cd=null;
-  if(!c.g){selT=selT===c.t.id?null:c.t.id;render();return}
+  if(!c.g){addT=addT===c.t.id?null:c.t.id;render();return}
   c.g.remove();
   const row=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList?.contains('row'));
   if(!row)return;const tr=row.querySelector('.track');
   let a=snapM(minutesAt(tr,e.clientX));a=Math.max(OPEN,Math.min(a,CLOSE-240));
   const ns={id:nid(),t:c.t.id,d:st.view.day,a,b:a+240,r:row.dataset.room};
   change(()=>st.shifts.push(ns));sel=ns.id;render();
+});
+$('grid').addEventListener('click',e=>{
+  if(!addT||e.target.closest('.blk,.ev'))return;
+  const row=e.target.closest('.row');if(!row)return;const tr=row.querySelector('.track');
+  let a=Math.floor(minutesAt(tr,e.clientX)/30)*30;a=Math.max(OPEN,Math.min(a,CLOSE-240));
+  const ns={id:nid(),t:addT,d:st.view.day,a,b:a+240,r:row.dataset.room};
+  addT=null;change(()=>st.shifts.push(ns));sel=ns.id;render();
 });
 $('bal').onclick=e=>{const b=e.target.closest('.bl');if(b){selT=selT===b.dataset.t?null:b.dataset.t;render()}};
 
