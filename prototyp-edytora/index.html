@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edytor grafiku nauczycieli</title>
+<meta name="claude:search" content="Prototyp edytora tygodniowego grafiku pracy nauczycieli przedszkola. Zmiany nauczycieli przeciąga się, rozciąga i skraca na osi dnia w wierszach sal; dodaje się zajęcia takie jak religia czy angielski z wyborem, czy nauczyciel zostaje w sali, czy ma okienko. Panel boczny liczy pensum, nadgodziny i zastępstwa, pokazuje uwagi i podpowiada zastępstwa przy nieobecności. Przypomina planer zmian lub harmonogram Gantta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f7,#0e1416);--card:light-dark(#fff,#162024);--ink:light-dark(#1e2430,#e8eef0);--mute:light-dark(#5b6472,#9aa7ad);
+--line:light-dark(#e3e6eb,#26343a);--teal:#0f5f59;--teal2:light-dark(#e3f2ef,#13302d);--acc:#e8772e;--bad:light-dark(#c62f3a,#ff7480);--badbg:light-dark(#fbe3e5,#3a1b1f);
+--warn:light-dark(#a35a00,#ffb45c);--warnbg:light-dark(#fff1dc,#33260f);--ok:light-dark(#1d7a52,#6fd3a2);--closed:light-dark(#eceef2,#1a2428);--open:light-dark(#fff,#1d2a2f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;min-height:40px}
+button:focus-visible,select:focus-visible,input:focus-visible,.blk:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+select,input{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 9px;font-size:16px;min-height:40px}
+header{background:var(--teal);color:#fff;padding:14px max(2vw,16px) 0}
+header h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.05;font-weight:700}
+header p{margin:4px 0 10px;opacity:.85;font-size:14px}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.tools button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+.tabs{display:flex;gap:2px;margin-top:6px;overflow-x:auto}
+.tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;color:#fff;opacity:.8;padding:10px 16px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1;font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:14px max(2vw,16px) 24px;align-items:start}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.days button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+.days .n{display:inline-block;margin-left:6px;font-size:12px;background:var(--badbg);color:var(--bad);border-radius:10px;padding:0 7px}
+.days button[aria-pressed=true] .n{background:#fff}
+.hint{color:var(--mute);font-size:13px}
+.tl{overflow-x:auto}
+.grid{min-width:860px;position:relative}
+.axis{display:grid;grid-template-columns:120px 1fr;font-size:12px;color:var(--mute);height:22px}
+.axis div{position:relative}
+.axis span{position:absolute;transform:translateX(-50%);top:2px}
+.row{display:grid;grid-template-columns:120px 1fr;border-top:1px solid var(--line)}
+.rlab{padding:8px 8px 8px 0;font-size:13px}
+.rlab b{display:block;font-size:14px}
+.rlab .tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;background:var(--warnbg);color:var(--warn);margin-top:2px}
+.rlab .tag.d{background:var(--teal2);color:var(--teal)}
+:root[data-theme=dark] .rlab .tag.d{color:#7fd6cc}
+.track{position:relative;background:var(--closed);margin:4px 0;border-radius:6px;
+background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),var(--line) calc(10% - 1px),var(--line) 10%)}
+.win{position:absolute;top:0;bottom:0;background:var(--open);border-radius:6px;box-shadow:inset 0 0 0 1px var(--line)}
+.gap{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--badbg) 0 6px,transparent 6px 12px);border:1px dashed var(--bad);border-radius:4px;pointer-events:none}
+.ev{position:absolute;top:3px;height:20px;border-radius:5px;font-size:11px;line-height:20px;padding:0 5px;white-space:nowrap;overflow:hidden;cursor:pointer;border:1px solid}
+.ev.in{background:var(--teal2);border-color:var(--teal);color:var(--ink)}
+.ev.ok{background:var(--warnbg);border-color:var(--acc);color:var(--ink)}
+.blk{position:absolute;height:34px;border-radius:7px;color:#fff;font-size:12px;line-height:1.15;padding:3px 9px;cursor:grab;touch-action:none;user-select:none;overflow:hidden;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.blk b{font-size:13px}
+.blk.sel{outline:3px solid var(--acc);outline-offset:1px}
+.blk.abs{background:repeating-linear-gradient(135deg,#9aa3ad 0 6px,#b8c0c8 6px 12px)!important;color:#1e2430;opacity:.75}
+.blk.dim{opacity:.35}
+.blk.err{box-shadow:0 0 0 2px var(--bad)}
+.blk .h{position:absolute;top:0;bottom:0;width:10px;cursor:ew-resize}
+.blk .h.l{left:0}.blk .h.r{right:0}
+.blk.drag{cursor:grabbing;opacity:.9;z-index:5}
+.now{position:absolute;top:22px;bottom:0;width:0;border-left:2px solid var(--acc);pointer-events:none;display:none}
+aside{display:grid;gap:14px}
+aside h2,.card h2{font-size:16px;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:16px;padding:6px 10px;font-size:13px;color:#fff;cursor:grab;touch-action:none;user-select:none;min-height:34px;border:0}
+.chip[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
+.bal{display:grid;gap:7px}
+.bl{display:grid;grid-template-columns:52px 1fr 72px;gap:8px;align-items:center;font-size:13px;cursor:pointer;border-radius:6px;padding:2px}
+.bl:hover{background:var(--closed)}
+.bar{height:14px;background:var(--closed);border-radius:4px;position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;left:0}
+.bar .pm{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.bl .v{text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.iss{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:360px;overflow:auto}
+.iss li{font-size:13px;padding:7px 9px;border-radius:8px;background:var(--warnbg);cursor:pointer}
+.iss li.e{background:var(--badbg)}
+.iss li.i{background:var(--closed)}
+.iss .k{font-weight:600}
+.empty{color:var(--ok);font-size:14px}
+.sug{display:grid;gap:10px}
+.sg{border:1px solid var(--line);border-radius:10px;padding:9px}
+.sg h3{margin:0 0 6px;font-size:14px}
+.opt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.opt button{min-height:36px;padding:6px 10px}
+.det{display:grid;gap:8px}
+.det .f{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center}
+.det .bts{display:flex;flex-wrap:wrap;gap:6px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:12px}
+.wk td.c{cursor:pointer}
+.wk td.c:hover{background:var(--closed)}
+.wk .x{color:var(--bad);font-weight:600}
+.scroll{overflow-x:auto}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;width:min(460px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{margin:0 0 12px;font-size:18px}
+dialog .f{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;margin-bottom:8px}
+dialog .dd{display:flex;gap:4px;flex-wrap:wrap}
+dialog .dd label{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px}
+dialog .act{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.set input{width:100%}
+.set td input[type=checkbox],.set td input[type=radio]{width:22px;height:22px;min-height:0}
+.lim{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.lim label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+footer{padding:0 max(2vw,16px) 24px;color:var(--mute);font-size:13px}
+.ghost{position:fixed;pointer-events:none;z-index:50;border-radius:7px;color:#fff;padding:6px 10px;font-size:13px;opacity:.9}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.blk,.chip{transition:box-shadow .15s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1>Grafik nauczycieli</h1>
+      <p>Tydzień wzorcowy od 16.11.2026 · nauczyciele oznaczeni inicjałami · prototyp do wypróbowania</p>
+    </div>
+    <div class="tools">
+      <button id="undo" title="Cofnij (Ctrl+Z)">Cofnij</button>
+      <button id="redo" title="Ponów (Ctrl+Y)">Ponów</button>
+      <button id="addEv">Dodaj zajęcia</button>
+      <button id="absB">Nieobecność</button>
+      <button id="copy">Kopiuj grafik</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="day" aria-selected="true">Dzień</button>
+    <button role="tab" data-v="week" aria-selected="false">Tydzień</button>
+    <button role="tab" data-v="set" aria-selected="false">Sale, nauczyciele, reguły</button>
+  </nav>
+</header>
+
+<main id="vDay">
+  <section class="card">
+    <div class="days" id="days"></div>
+    <div class="tl"><div class="grid" id="grid"></div></div>
+    <p class="hint">Przeciągnij zmianę, by ją przesunąć lub przenieść do innej sali. Chwyć jej krawędź, by wydłużyć lub skrócić. Nowa zmiana: przeciągnij nauczyciela z panelu na salę. Kliknij zajęcia, by je zmienić.</p>
+  </section>
+  <aside>
+    <section class="card" id="detCard" hidden><h2>Zaznaczona zmiana</h2><div class="det" id="det"></div></section>
+    <section class="card" id="sugCard" hidden><h2>Podpowiedzi zastępstw</h2><div class="sug" id="sug"></div></section>
+    <section class="card"><h2 id="issH">Uwagi</h2><ul class="iss" id="iss"></ul></section>
+    <section class="card">
+      <h2>Godziny w tygodniu</h2>
+      <div class="bal" id="bal"></div>
+      <div class="legend"><span><i style="background:var(--teal)"></i>pensum</span><span><i style="background:var(--acc)"></i>nadgodziny</span><span><i style="background:#8a63c9"></i>zastępstwa doraźne</span><span><i style="background:var(--bad)"></i>ponad limit</span></div>
+    </section>
+    <section class="card"><h2>Nauczyciele</h2><div class="chips" id="chips"></div><p class="hint">Przeciągnij na salę, by dodać zmianę (4 h).</p></section>
+  </aside>
+</main>
+
+<main id="vWeek" hidden style="grid-template-columns:minmax(0,1fr)">
+  <section class="card"><h2>Tydzień</h2><div class="scroll"><table class="wk" id="wk"></table></div><p class="hint">Kliknij komórkę, by otworzyć dzień.</p></section>
+</main>
+
+<main id="vSet" hidden style="grid-template-columns:minmax(0,1fr)">
+  <div class="set">
+    <section class="card"><h2>Sale i grupy</h2><div class="scroll"><table id="tRooms"></table></div></section>
+    <section class="card"><h2>Nauczyciele</h2><div class="scroll"><table id="tTeach"></table></div><button id="addT" style="margin-top:8px">Dodaj nauczyciela</button></section>
+    <section class="card"><h2>Reguły</h2><div class="lim" id="lim"></div></section>
+    <section class="card"><h2>Zajęcia stałe</h2><div class="scroll"><table id="tEv"></table></div></section>
+  </div>
+  <p class="hint" style="margin-top:12px"><button id="reset">Przywróć grafik z 16.11</button> Usuwa Twoje zmiany w tej przeglądarce.</p>
+</main>
+
+<footer>Prototyp: zmiany zapisują się tylko w tej przeglądarce. Podpowiedzi działają na regułach z rozmów z dyrekcją; uczenie się z poprawek przyjdzie później.</footer>
+
+<dialog id="dEv"><form method="dialog" id="fEv">
+  <h2 id="dEvH">Zajęcia</h2>
+  <div class="f"><label for="evTyp">Rodzaj</label><input id="evTyp" list="typy" required></div>
+  <datalist id="typy"><option value="Religia"><option value="Rytmika"><option value="Angielski"><option value="Logopedia"></datalist>
+  <div class="f"><label for="evG">Grupa</label><select id="evG"></select></div>
+  <div class="f"><span>Dni</span><div class="dd" id="evD"></div></div>
+  <div class="f"><label for="evOd">Od</label><input id="evOd" type="time" step="300" required></div>
+  <div class="f"><label for="evDo">Do</label><input id="evDo" type="time" step="300" required></div>
+  <div class="f"><label for="evP">Prowadzi</label><select id="evP"></select></div>
+  <div class="f"><label for="evM">Nauczyciel grupy</label><select id="evM"><option value="in">zostaje w sali</option><option value="off">ma okienko</option></select></div>
+  <div class="act"><button type="button" id="evDel">Usuń</button><button value="cancel" formnovalidate>Anuluj</button><button class="pri" value="ok" id="evOk">Zapisz</button></div>
+</form></dialog>
+
+<dialog id="dAbs"><form method="dialog" id="fAbs">
+  <h2>Nieobecność</h2>
+  <div class="f"><label for="abT">Nauczyciel</label><select id="abT"></select></div>
+  <div class="f"><span>Dni</span><div class="dd" id="abD"></div></div>
+  <p class="hint">Zmiany tej osoby w zaznaczone dni przestaną liczyć się do obsady. Silnik podpowie, kto może je przejąć.</p>
+  <div class="act"><button value="cancel" formnovalidate>Anuluj</button><button class="pri" value="ok">Zapisz</button></div>
+</form></dialog>
+
+<script>
+{
+const DAYS=['Pon','Wt','Śr','Czw','Pt'];
+const DNAME={Pon:'Poniedziałek',Wt:'Wtorek','Śr':'Środa',Czw:'Czwartek',Pt:'Piątek'};
+const OPEN=390,CLOSE=990,SPAN=CLOSE-OPEN;
+const COLORS=['#0f5f59','#2f6fb3','#b5476b','#7a5a1e','#5b4bb7','#1f7f8f','#a8481f','#4d7a2a','#8a3fa0','#33557a','#9a6b00','#2b8a6e'];
+const m=s=>{const[a,b]=s.split(':');return +a*60+ +b};
+const hm=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+const h=x=>{const v=Math.round(x/60*100)/100;return String(v).replace('.',',')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let uid=1;const nid=()=>'s'+(uid++)+Date.now().toString(36);
+
+function seed(){
+  const rooms=[{id:'G1',name:'Grupa I',age:'3-latki',kids:25,vac:true},{id:'G2',name:'Grupa II',age:'4-latki',kids:25,vac:true},
+    {id:'G3',name:'Grupa III',age:'5-latki',kids:25,vac:false},{id:'G4',name:'Grupa IV',age:'6-latki',kids:20,vac:false},
+    {id:'G5',name:'Grupa V',age:'6-latki',kids:25,vac:false},{id:'G6',name:'Grupa VI',age:'6-latki',kids:25,vac:true}];
+  const teachers=[['T01','M.A.',25,['G1']],['T02','M.S.',24,['G2']],['T03','M.Ch.',24,['G3']],['T04','M.J.',25,['G3']],
+    ['T05','A.B.',22,['G4']],['T06','K.K.',22,['G4']],['T08','A.M.',22,['G5']],['T09','K.S.',22,['G5','G6']],
+    ['T10','A.P.',22,['G6']],['T11','E.G.',10,['G6']]].map(([id,ini,p,g],i)=>({id,ini,pensum:p,groups:g,color:COLORS[i]}));
+  const S=[
+   ['T01','Pon','7:00','15:30','G1'],['T01','Wt','11:30','15:30','G1'],['T01','Śr','7:30','12:00','G1'],['T01','Czw','7:30','16:00','G1'],['T01','Pt','7:30','15:30','G1'],
+   ['T02','Pon','8:00','15:00','G2'],['T02','Wt','8:00','15:00','G2'],['T02','Śr','8:00','15:00','G2'],['T02','Czw','8:00','15:00','G2'],['T02','Pt','8:00','11:15','G2'],
+   ['T03','Pon','6:30','11:30','G3'],['T03','Wt','11:30','16:30','G3'],['T03','Śr','11:30','16:30','G3'],['T03','Czw','6:30','11:30','G3'],['T03','Pt','6:30','11:30','G3'],
+   ['T04','Pon','11:30','16:30','G3'],['T04','Wt','6:30','11:30','G3'],['T04','Śr','6:30','11:30','G3'],['T04','Czw','11:30','16:30','G3'],['T04','Pt','11:30','16:30','G3'],
+   ['T05','Pon','7:00','11:00','G4'],['T05','Wt','11:30','16:00','G4'],['T05','Śr','7:00','11:30','G4'],['T05','Czw','7:00','11:30','G4'],['T05','Pt','11:30','16:00','G4'],
+   ['T06','Pon','11:00','16:00','G4'],['T06','Wt','7:00','11:00','G4'],['T06','Śr','12:00','16:00','G4'],['T06','Czw','11:30','16:00','G4'],['T06','Pt','7:00','11:30','G4'],
+   ['T08','Pon','7:30','15:00','G5'],['T08','Wt','7:30','11:30','G1'],['T08','Wt','11:30','15:00','G5'],['T08','Śr','8:00','11:30','G5'],['T08','Śr','12:00','15:30','G1'],['T08','Czw','11:00','15:00','G5'],['T08','Pt','8:00','11:30','G5'],['T08','Pt','11:30','15:00','G2'],
+   ['T09','Pon','11:30','15:30','G6'],['T09','Wt','8:00','11:30','G5'],['T09','Śr','11:30','15:30','G5'],['T09','Czw','8:00','11:00','G5'],['T09','Pt','7:30','11:30','G6'],['T09','Pt','11:30','15:00','G5'],
+   ['T10','Pon','8:00','11:30','G6'],['T10','Wt','12:30','15:30','G6'],['T10','Śr','7:30','15:30','G6'],['T10','Czw','7:00','10:30','G6'],['T10','Pt','11:30','15:30','G6'],
+   ['T11','Wt','7:30','12:30','G6'],['T11','Czw','10:30','15:30','G6']
+  ].map(([t,d,a,b,r],i)=>({id:'x'+i,t,d,a:m(a),b:m(b),r}));
+  const ev=[
+   ['Angielski','G1',['Czw','Pt'],'11:00','11:15','T04','off'],['Angielski','G2',['Czw','Pt'],'11:15','11:30','T04','off'],
+   ['Angielski','G4',['Wt'],'11:00','11:30','T08','off'],['Angielski','G4',['Śr'],'11:30','12:00','T08','off'],
+   ['Religia','G4',['Śr'],'13:10','13:40','ext','in'],['Religia','G4',['Czw'],'13:00','13:30','ext','in'],
+   ['Religia','G5',['Śr'],'12:40','13:10','ext','in'],['Religia','G5',['Czw'],'12:30','13:00','ext','in'],
+   ['Religia','G6',['Śr'],'13:10','13:40','ext','in'],['Religia','G6',['Czw'],'13:00','13:30','ext','in']
+  ].map(([typ,g,days,a,b,p,mode],i)=>({id:'e'+i,typ,g,days,a:m(a),b:m(b),p,mode}));
+  return {rooms,teachers,shifts:S,events:ev,duty:'G3',
+    rules:{over:4,subst:12,dmin:3.5,dmax:8,maxg:2,step:15},
+    absences:[{t:'T06',d:'Czw'}],view:{day:'Czw',tab:'day'}};
+}
+
+const KEY='eduplan-edytor-v1';
+let st;
+try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){st=null}
+if(!st||!st.shifts)st=seed();
+let undo=[],redo=[],sel=null,selT=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const snap=()=>JSON.stringify({...st,view:undefined});
+function commit(before){undo.push(before);if(undo.length>80)undo.shift();redo=[];save();render()}
+function change(fn){const b=snap();fn();commit(b)}
+function restore(s){const v=st.view;st=JSON.parse(s);st.view=v}
+
+const T=id=>st.teachers.find(t=>t.id===id);
+const R=id=>st.rooms.find(r=>r.id===id);
+const isAbs=(t,d)=>st.absences.some(a=>a.t===t&&a.d===d);
+const ov=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
+const evOn=d=>st.events.filter(e=>e.days.includes(d));
+
+// ---------- obliczenia ----------
+function calc(){
+  const res={hours:{},day:{},gaps:{},iss:[],dayIss:{},win:{}};
+  DAYS.forEach(d=>{res.dayIss[d]=0;res.gaps[d]=[];res.win[d]={}});
+  const vac=new Set(st.rooms.filter(r=>r.vac).map(r=>r.id));
+  const add=(lvl,d,text,ref)=>{res.iss.push({lvl,d,text,ref});if(d&&lvl!=='i')res.dayIss[d]++};
+  for(const t of st.teachers){
+    let tot=0,vacMin=0,lessons=0;const groups=new Set();const dl={};
+    for(const d of DAYS){
+      if(isAbs(t.id,d)){dl[d]=null;continue}
+      const my=st.shifts.filter(s=>s.t===t.id&&s.d===d).sort((a,b)=>a.a-b.a);
+      const ev=evOn(d);
+      let mins=0;
+      for(const s of my){
+        let w=s.b-s.a;
+        for(const e of ev)if(e.mode==='off'&&e.g===s.r&&e.p!==t.id)w-=ov(s.a,s.b,e.a,e.b);
+        mins+=w;
+        if(vac.has(s.r))vacMin+=w;
+        if(t.groups.includes(s.r)||!vac.has(s.r))groups.add(s.r);
+      }
+      const led=ev.filter(e=>e.p===t.id);
+      for(const e of led){mins+=e.b-e.a;lessons+=e.b-e.a;
+        for(const s of my)if(ov(s.a,s.b,e.a,e.b)&&s.r!==e.g)add('e',d,`${t.ini}: ${DNAME[d]} ${hm(Math.max(s.a,e.a))}–${hm(Math.min(s.b,e.b))} jednocześnie w ${R(s.r).name} i na zajęciach (${e.typ}, ${R(e.g).name})`,{d,s:s.id})}
+      for(let i=1;i<my.length;i++){
+        const p=my[i-1],q=my[i];
+        if(q.a<p.b)add('e',d,`${t.ini}: ${DNAME[d]} ${hm(q.a)}–${hm(Math.min(p.b,q.b))} w dwóch salach naraz`,{d,s:q.id});
+      }
+      // przerwa w dniu (bez zajęć prowadzonych)
+      const parts=[...my.map(s=>[s.a,s.b]),...led.map(e=>[e.a,e.b])].sort((x,y)=>x[0]-y[0]);
+      for(let i=1;i<parts.length;i++){let end=Math.max(...parts.slice(0,i).map(x=>x[1]));if(parts[i][0]>end)add('w',d,`${t.ini}: ${DNAME[d]} przerwa ${hm(end)}–${hm(parts[i][0])} w środku dnia`,{d,s:my[0]?.id})}
+      dl[d]=mins;tot+=mins;
+      if(mins>st.rules.dmax*60)add('e',d,`${t.ini}: ${DNAME[d]} dniówka ${h(mins)} h (maks. ${st.rules.dmax} h)`,{d,s:my[0]?.id});
+      else if(mins>0&&mins<st.rules.dmin*60)add('w',d,`${t.ini}: ${DNAME[d]} dniówka ${h(mins)} h (min. ${String(st.rules.dmin).replace('.',',')} h)`,{d,s:my[0]?.id});
+    }
+    const extra=Math.max(0,tot-t.pensum*60);
+    const sub=Math.min(extra,vacMin+lessons),reg=extra-sub;
+    const absent=DAYS.some(d=>isAbs(t.id,d));
+    res.hours[t.id]={tot,extra,sub,reg,absent,groups:[...groups]};res.day[t.id]=dl;
+    if(!absent&&tot<t.pensum*60)add('w',null,`${t.ini}: ${h(tot)} h, brakuje ${h(t.pensum*60-tot)} h do pensum`,{t:t.id});
+    if(reg>st.rules.over*60)add('e',null,`${t.ini}: nadgodziny ${h(reg)} h (limit ${st.rules.over} h)`,{t:t.id});
+    if(sub>st.rules.subst*60)add('e',null,`${t.ini}: zastępstwa doraźne ${h(sub)} h (limit ${st.rules.subst} h)`,{t:t.id});
+    if(groups.size>st.rules.maxg)add('e',null,`${t.ini}: pracuje w ${groups.size} grupach (${[...groups].join(', ')}), limit ${st.rules.maxg}`,{t:t.id});
+  }
+  // obsada sal
+  for(const d of DAYS){
+    const ev=evOn(d);
+    for(const r of st.rooms){
+      const my=st.shifts.filter(s=>s.r===r.id&&s.d===d);
+      const live=my.filter(s=>!isAbs(s.t,d));
+      let a,b;
+      if(r.id===st.duty){a=OPEN;b=CLOSE}
+      else if(my.length){a=Math.min(...my.map(s=>s.a));b=Math.max(...my.map(s=>s.b))}
+      else{res.win[d][r.id]=null;continue}
+      res.win[d][r.id]=[a,b];
+      let gs=null;
+      for(let x=a;x<b;x+=5){
+        const okEv=ev.some(e=>e.g===r.id&&e.mode==='off'&&e.a<=x&&x<e.b&&!isAbs(e.p,d));
+        const cov=okEv||live.some(s=>s.a<=x&&x<s.b&&!ev.some(e=>e.g===r.id&&e.mode==='off'&&e.p!==s.t&&e.a<=x&&x<e.b));
+        if(!cov&&gs===null)gs=x;
+        if((cov||x+5>=b)&&gs!==null){const ge=cov?x:b;res.gaps[d].push({r:r.id,a:gs,b:ge});gs=null}
+      }
+      if(r.id!==st.duty){
+        if(a%30||b%30)add('i',d,`${r.name}: ${DNAME[d]} otwarcie ${hm(a)}, zamknięcie ${hm(b)} – nie co pół godziny`,{d});
+        if(b<900)add('i',d,`${r.name}: ${DNAME[d]} zamknięcie przed 15:00 (${hm(b)})`,{d});
+      }
+    }
+    for(const g of res.gaps[d])add('e',d,`${R(g.r).name}: ${DNAME[d]} ${hm(g.a)}–${hm(g.b)} bez nauczyciela`,{d,gap:g});
+  }
+  const ord={e:0,w:1,i:2};res.iss.sort((x,y)=>ord[x.lvl]-ord[y.lvl]);
+  return res;
+}
+
+// ---------- podpowiedzi ----------
+function suggest(c,d,g){
+  const out=[];const len=g.b-g.a;
+  for(const t of st.teachers){
+    if(isAbs(t.id,d))continue;
+    const my=st.shifts.filter(s=>s.t===t.id&&s.d===d);
+    const led=evOn(d).filter(e=>e.p===t.id);
+    if(my.some(s=>ov(s.a,s.b,g.a,g.b))||led.some(e=>ov(e.a,e.b,g.a,g.b)))continue;
+    const dayMin=c.day[t.id][d]||0;
+    if(dayMin+len>st.rules.dmax*60)continue;
+    const hr=c.hours[t.id];const newExtra=Math.max(0,hr.tot+len-t.pensum*60);
+    if(newExtra>(st.rules.over+st.rules.subst)*60)continue;
+    let how,score=0,apply;
+    const before=my.find(s=>s.b===g.a&&s.r===g.r),after=my.find(s=>s.a===g.b&&s.r===g.r);
+    const adjB=my.find(s=>s.b===g.a),adjA=my.find(s=>s.a===g.b);
+    if(before||after){const s=before||after;how=`przedłuża swoją zmianę ${hm(s.a)}–${hm(s.b)} → ${hm(Math.min(s.a,g.a))}–${hm(Math.max(s.b,g.b))}`;apply={ext:s.id};score-=30}
+    else if(adjB||adjA){const s=adjB||adjA;how=`przechodzi z sali ${R(s.r).name} (${hm(s.a)}–${hm(s.b)})`;apply={add:true};score-=10}
+    else if(!my.length&&!led.length){how='przychodzi tylko na to zastępstwo';apply={add:true};score+=10}
+    else{continue}// przerwa w dniu
+    if(t.groups.includes(g.r))score-=25;
+    else if(t.groups.some(x=>R(x)?.age===R(g.r)?.age))score-=10;
+    const newGroups=new Set(hr.groups);if(!R(g.r).vac||t.groups.includes(g.r))newGroups.add(g.r);
+    if(newGroups.size>st.rules.maxg)score+=40;
+    score+=newExtra/60*4;
+    out.push({t,how,score,apply,day:(dayMin+len),week:hr.tot+len,extra:newExtra});
+  }
+  return out.sort((a,b)=>a.score-b.score).slice(0,3);
+}
+function applySug(d,g,o){
+  change(()=>{
+    if(o.apply.ext){const s=st.shifts.find(x=>x.id===o.apply.ext);s.a=Math.min(s.a,g.a);s.b=Math.max(s.b,g.b)}
+    else st.shifts.push({id:nid(),t:o.t.id,d,a:g.a,b:g.b,r:g.r});
+  });
+}
+
+// ---------- rysowanie ----------
+const pct=x=>((x-OPEN)/SPAN*100)+'%';
+function render(){
+  const c=calc();const d=st.view.day;
+  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
+  $('days').innerHTML=DAYS.map(x=>`<button data-d="${x}" aria-pressed="${x===d}">${DNAME[x]}${c.dayIss[x]?`<span class="n">${c.dayIss[x]}</span>`:''}</button>`).join('')
+    +(st.absences.filter(a=>a.d===d).map(a=>`<span class="hint">Nieobecna: ${esc(T(a.t)?.ini||'')} <button data-unabs="${a.t}" style="min-height:30px;padding:2px 8px">usuń</button></span>`).join(''));
+  // oś
+  let ax='<div></div><div>';for(let x=420;x<CLOSE;x+=60)ax+=`<span style="left:${pct(x)}">${hm(x)}</span>`;ax+='</div>';
+  let html=`<div class="axis">${ax}</div>`;
+  const ev=evOn(d);
+  for(const r of st.rooms){
+    const my=st.shifts.filter(s=>s.r===r.id&&s.d===d).sort((a,b)=>a.a-b.a);
+    const lanes=[];const lane={};
+    for(const s of my){let i=lanes.findIndex(e=>e<=s.a);if(i<0){i=lanes.length;lanes.push(0)}lanes[i]=s.b;lane[s.id]=i}
+    const rev=ev.filter(e=>e.g===r.id);
+    const top=rev.length?26:6;const H=top+Math.max(1,lanes.length)*40+4;
+    const w=c.win[d][r.id];
+    const tags=(r.id===st.duty?'<span class="tag d">otwiera i zamyka</span> ':'')+(r.vac?'<span class="tag">wakat</span>':'');
+    html+=`<div class="row" data-room="${r.id}"><div class="rlab"><b>${esc(r.name)}</b>${esc(r.age)} · ${r.kids} dzieci<br>${tags}</div><div class="track" style="height:${H}px">`;
+    if(w)html+=`<div class="win" style="left:${pct(w[0])};width:${(w[1]-w[0])/SPAN*100}%"></div>`;
+    for(const g of c.gaps[d].filter(g=>g.r===r.id))html+=`<div class="gap" style="left:${pct(g.a)};width:${(g.b-g.a)/SPAN*100}%"></div>`;
+    for(const e of rev){const p=e.p==='ext'?'spoza grona':T(e.p)?.ini||'?';
+      html+=`<div class="ev ${e.mode==='off'?'ok':'in'}" data-ev="${e.id}" style="left:${pct(e.a)};width:${(e.b-e.a)/SPAN*100}%" title="${esc(e.typ)} ${hm(e.a)}–${hm(e.b)}, prowadzi ${esc(p)}, ${e.mode==='off'?'nauczyciel grupy ma okienko':'nauczyciel grupy w sali'}">${esc(e.typ)} · ${e.mode==='off'?'okienko':'w sali'}</div>`}
+    for(const s of my){const t=T(s.t);if(!t)continue;
+      const bad=c.iss.some(i=>i.lvl==='e'&&i.ref?.s===s.id);
+      const cls=['blk',sel===s.id?'sel':'',isAbs(s.t,d)?'abs':'',selT&&selT!==s.t?'dim':'',bad?'err':''].join(' ');
+      html+=`<div class="${cls}" tabindex="0" data-s="${s.id}" style="left:${pct(s.a)};width:${(s.b-s.a)/SPAN*100}%;top:${top+lane[s.id]*40}px;background:${t.color}"><span class="h l"></span><b>${esc(t.ini)}</b> ${isAbs(s.t,d)?'nieobecna':''}<br>${hm(s.a)}–${hm(s.b)}<span class="h r"></span></div>`}
+    html+='</div></div>';
+  }
+  $('grid').innerHTML=html;
+  // uwagi
+  const iss=c.iss.filter(i=>!i.d||i.d===d);
+  const other=c.iss.filter(i=>i.d&&i.d!==d&&i.lvl!=='i').length;
+  $('issH').textContent=`Uwagi – ${DNAME[d]} i cały tydzień`;
+  $('iss').innerHTML=iss.length?iss.map((i,k)=>`<li class="${i.lvl}" data-i="${k}"><span class="k">${i.lvl==='e'?'Błąd':i.lvl==='w'?'Uwaga':'Info'}:</span> ${esc(i.text)}</li>`).join('')
+    +(other?`<li class="i">W innych dniach: ${other} (liczba przy nazwie dnia)</li>`:''):'<li class="i empty">Bez uwag. Reguły spełnione.</li>';
+  $('iss').onclick=e=>{const li=e.target.closest('li[data-i]');if(!li)return;const i=iss[+li.dataset.i];if(i.ref?.s){sel=i.ref.s;render()}else if(i.ref?.t){selT=selT===i.ref.t?null:i.ref.t;render()}};
+  // bilans
+  const mx=Math.max(...st.teachers.map(t=>Math.max(c.hours[t.id].tot,t.pensum*60)),40*60);
+  $('bal').innerHTML=st.teachers.map(t=>{const x=c.hours[t.id];const base=Math.min(x.tot,t.pensum*60);
+    const over=x.reg>st.rules.over*60||x.sub>st.rules.subst*60;
+    const sc=v=>v/mx*100;
+    return `<div class="bl" data-t="${t.id}" title="${esc(t.ini)}: pensum ${t.pensum} h, nadgodziny ${h(x.reg)} h, zastępstwa ${h(x.sub)} h"><b>${esc(t.ini)}</b><div class="bar"><i style="width:${sc(base)}%;background:var(--teal)"></i><i style="left:${sc(base)}%;width:${sc(x.reg)}%;background:${over?'var(--bad)':'var(--acc)'}"></i><i style="left:${sc(base+x.reg)}%;width:${sc(x.sub)}%;background:${over?'var(--bad)':'#8a63c9'}"></i><span class="pm" style="left:${sc(t.pensum*60)}%"></span></div><span class="v">${h(x.tot)}/${t.pensum}${x.absent?' *':''}</span></div>`}).join('')
+    +(st.teachers.some(t=>c.hours[t.id].absent)?'<p class="hint" style="margin:4px 0 0">* nieobecność w tym tygodniu</p>':'');
+  $('chips').innerHTML=st.teachers.map(t=>`<button class="chip" data-chip="${t.id}" aria-pressed="${selT===t.id}" style="background:${t.color}">${esc(t.ini)}</button>`).join('');
+  // szczegóły
+  const s=st.shifts.find(x=>x.id===sel&&x.d===d);
+  $('detCard').hidden=!s;
+  if(s){$('det').innerHTML=`<div class="f"><label for="dsT">Nauczyciel</label><select id="dsT">${st.teachers.map(t=>`<option value="${t.id}"${t.id===s.t?' selected':''}>${esc(t.ini)}</option>`).join('')}</select></div>
+   <div class="f"><label for="dsR">Sala</label><select id="dsR">${st.rooms.map(r=>`<option value="${r.id}"${r.id===s.r?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div>
+   <div class="f"><label for="dsA">Od</label><input id="dsA" type="time" step="900" value="${hm(s.a).padStart(5,'0')}"></div>
+   <div class="f"><label for="dsB">Do</label><input id="dsB" type="time" step="900" value="${hm(s.b).padStart(5,'0')}"></div>
+   <div class="bts"><button id="dsCopy">Kopiuj na pozostałe dni</button><button id="dsDel">Usuń zmianę</button></div>`;
+   const upd=(k,v)=>change(()=>{const x=st.shifts.find(y=>y.id===sel);x[k]=v;if(x.b<=x.a)x.b=Math.min(CLOSE,x.a+30)});
+   $('dsT').onchange=e=>upd('t',e.target.value);$('dsR').onchange=e=>upd('r',e.target.value);
+   $('dsA').onchange=e=>e.target.value&&upd('a',Math.max(OPEN,m(e.target.value)));$('dsB').onchange=e=>e.target.value&&upd('b',Math.min(CLOSE,m(e.target.value)));
+   $('dsDel').onclick=()=>{change(()=>{st.shifts=st.shifts.filter(y=>y.id!==sel)});sel=null;render()};
+   $('dsCopy').onclick=()=>change(()=>{for(const dd of DAYS)if(dd!==d&&!st.shifts.some(y=>y.t===s.t&&y.d===dd))st.shifts.push({...s,id:nid(),d:dd})});
+  }
+  // podpowiedzi
+  const gaps=c.gaps[d];
+  $('sugCard').hidden=!gaps.length;
+  const plans=gaps.map(g=>{const o=suggest(c,d,g);if(o.length)return{g,opts:o.map(x=>({g,x}))};
+    // nikt nie przejmie całości: najlepszy podział na dwie części
+    let best=null;
+    for(let x=g.a+60;x<=g.b-60;x+=30){const A={...g,b:x},B={...g,a:x};const sa=suggest(c,d,A)[0],sb=suggest(c,d,B).find(y=>y.t.id!==sa?.t.id);
+      if(sa&&sb&&(!best||sa.score+sb.score<best.sc))best={sc:sa.score+sb.score,parts:[{g:A,x:sa},{g:B,x:sb}]}}
+    return{g,split:true,opts:best?best.parts:[]}});
+  $('sug').innerHTML=plans.map((P,k)=>{const g=P.g;
+    return `<div class="sg"><h3>${esc(R(g.r).name)}, ${hm(g.a)}–${hm(g.b)} (${h(g.b-g.a)} h)</h3>`
+    +(P.split&&P.opts.length?'<p class="hint" style="margin:0 0 4px">Nikt nie przejmie całości w regułach. Propozycja podziału na dwie osoby:</p>':'')
+    +(P.opts.length?P.opts.map((o,j)=>{const x=o.x;return `<div class="opt"><span>${P.split?`<b>${hm(o.g.a)}–${hm(o.g.b)}</b> `:''}<b>${esc(x.t.ini)}</b> ${esc(x.how)}. Dniówka ${h(x.day)} h, tydzień ${h(x.week)}/${x.t.pensum} h.</span><button data-g="${k}" data-o="${j}">Wstaw</button></div>`}).join('')
+     :'<p class="hint">Nikt nie może przejąć tej luki bez złamania reguł. Skróć lub przesuń sąsiednie zmiany albo podnieś limit w regułach.</p>')+'</div>'}).join('');
+  $('sug').onclick=e=>{const b=e.target.closest('button[data-g]');if(!b)return;const o=plans[+b.dataset.g].opts[+b.dataset.o];applySug(d,o.g,o.x)};
+  if(st.view.tab==='week')renderWeek(c);
+  if(st.view.tab==='set')renderSet();
+}
+
+function renderWeek(c){
+  $('wk').innerHTML='<thead><tr><th>Nauczyciel</th>'+DAYS.map(d=>`<th>${DNAME[d]}</th>`).join('')+'<th>Suma</th><th>Pensum</th><th>Nadg.</th><th>Zast.</th></tr></thead><tbody>'
+   +st.teachers.map(t=>{const x=c.hours[t.id];
+     return `<tr><td><b>${esc(t.ini)}</b><br><span class="hint">${t.groups.join(', ')}</span></td>`+DAYS.map(d=>{
+       const my=st.shifts.filter(s=>s.t===t.id&&s.d===d).sort((a,b)=>a.a-b.a);
+       const led=evOn(d).filter(e=>e.p===t.id);
+       const txt=isAbs(t.id,d)?'<span class="x">nieobecna</span>':(my.map(s=>`${hm(s.a)}–${hm(s.b)} ${s.r}`).concat(led.map(e=>`${hm(e.a)}–${hm(e.b)} ${esc(e.typ.toLowerCase())} ${e.g}`)).join('<br>')||'—');
+       const dm=c.day[t.id][d];const bad=dm&&(dm>st.rules.dmax*60);
+       return `<td class="c" data-d="${d}">${txt}${dm?`<br><span class="${bad?'x':'hint'}">${h(dm)} h</span>`:''}</td>`}).join('')
+       +`<td>${h(x.tot)}</td><td>${t.pensum}</td><td class="${x.reg>st.rules.over*60?'x':''}">${h(x.reg)}</td><td class="${x.sub>st.rules.subst*60?'x':''}">${h(x.sub)}</td></tr>`}).join('')+'</tbody>';
+}
+
+function renderSet(){
+  $('tRooms').innerHTML='<thead><tr><th>Nazwa</th><th>Wiek</th><th>Dzieci</th><th>Wakat</th><th>Otwiera i zamyka</th></tr></thead><tbody>'+st.rooms.map((r,i)=>
+   `<tr><td><input data-rf="name" data-i="${i}" value="${esc(r.name)}" aria-label="Nazwa"></td><td><input data-rf="age" data-i="${i}" value="${esc(r.age)}" aria-label="Wiek"></td><td><input data-rf="kids" data-i="${i}" type="number" min="1" value="${r.kids}" aria-label="Dzieci" style="width:70px"></td><td><input data-rf="vac" data-i="${i}" type="checkbox"${r.vac?' checked':''} aria-label="Wakat"></td><td><input type="radio" name="duty" data-duty="${r.id}"${st.duty===r.id?' checked':''} aria-label="Sala dyżurna"></td></tr>`).join('')+'</tbody>';
+  $('tTeach').innerHTML='<thead><tr><th>Inicjały</th><th>Pensum h</th><th>Grupy własne</th><th></th></tr></thead><tbody>'+st.teachers.map((t,i)=>
+   `<tr><td><input data-tf="ini" data-i="${i}" value="${esc(t.ini)}" aria-label="Inicjały" style="width:80px"></td><td><input data-tf="pensum" data-i="${i}" type="number" min="0" step="0.5" value="${t.pensum}" aria-label="Pensum" style="width:80px"></td><td><input data-tf="groups" data-i="${i}" value="${t.groups.join(', ')}" aria-label="Grupy"></td><td><button data-delt="${i}">Usuń</button></td></tr>`).join('')+'</tbody>';
+  const L=[['over','Nadgodziny maks. h/tydz.'],['subst','Zastępstwa doraźne maks. h/tydz.'],['dmin','Dniówka min. h'],['dmax','Dniówka maks. h'],['maxg','Maks. grup na osobę']];
+  $('lim').innerHTML=L.map(([k,l])=>`<label>${l}<input data-lim="${k}" type="number" min="0" step="0.5" value="${st.rules[k]}"></label>`).join('');
+  $('tEv').innerHTML='<thead><tr><th>Zajęcia</th><th>Grupa</th><th>Dni</th><th>Godziny</th><th>Prowadzi</th><th>Nauczyciel grupy</th><th></th></tr></thead><tbody>'+st.events.map(e=>
+   `<tr><td>${esc(e.typ)}</td><td>${esc(R(e.g)?.name||e.g)}</td><td>${e.days.join(', ')}</td><td>${hm(e.a)}–${hm(e.b)}</td><td>${e.p==='ext'?'spoza grona':esc(T(e.p)?.ini||'?')}</td><td>${e.mode==='off'?'okienko':'w sali'}</td><td><button data-edev="${e.id}">Zmień</button></td></tr>`).join('')+'</tbody>';
+}
+
+const $=id=>document.getElementById(id);
+
+// ---------- przeciąganie ----------
+let drag=null;
+function minutesAt(track,clientX){const r=track.getBoundingClientRect();return OPEN+(clientX-r.left)/r.width*SPAN}
+const snapM=x=>Math.round(x/st.rules.step)*st.rules.step;
+$('grid').addEventListener('pointerdown',e=>{
+  const evEl=e.target.closest('.ev');if(evEl){openEv(evEl.dataset.ev);return}
+  const b=e.target.closest('.blk');if(!b)return;
+  const s=st.shifts.find(x=>x.id===b.dataset.s);
+  const mode=e.target.classList.contains('l')?'l':e.target.classList.contains('r')?'r':'m';
+  drag={s,mode,x0:e.clientX,a0:s.a,b0:s.b,r0:s.r,el:b,moved:false,before:snap()};
+  b.setPointerCapture(e.pointerId);e.preventDefault();
+});
+$('grid').addEventListener('pointermove',e=>{
+  if(!drag)return;const tr=drag.el.parentElement;
+  const dm=snapM((e.clientX-drag.x0)/tr.getBoundingClientRect().width*SPAN);
+  if(Math.abs(e.clientX-drag.x0)>3)drag.moved=true;
+  const s=drag.s,len=drag.b0-drag.a0;
+  if(drag.mode==='m'){s.a=Math.min(Math.max(OPEN,drag.a0+dm),CLOSE-len);s.b=s.a+len;
+    const row=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList?.contains('row'));
+    if(row&&row.dataset.room!==s.r){s.r=row.dataset.room;drag.moved=true}}
+  else if(drag.mode==='l')s.a=Math.min(Math.max(OPEN,drag.a0+dm),s.b-30);
+  else s.b=Math.max(Math.min(CLOSE,drag.b0+dm),s.a+30);
+  drag.el.classList.add('drag');
+  if(drag.el.closest('.row').dataset.room!==s.r){sel=s.id;render();drag.el=document.querySelector(`.blk[data-s="${s.id}"]`);drag.el?.classList.add('drag')}
+  else{drag.el.style.left=pct(s.a);drag.el.style.width=(s.b-s.a)/SPAN*100+'%';drag.el.lastElementChild.previousSibling.textContent=`${hm(s.a)}–${hm(s.b)}`}
+});
+const endDrag=()=>{if(!drag)return;const d=drag;drag=null;sel=d.s.id;
+  if(d.moved&&(d.s.a!==d.a0||d.s.b!==d.b0||d.s.r!==d.r0))commit(d.before);else render()};
+$('grid').addEventListener('pointerup',endDrag);$('grid').addEventListener('pointercancel',endDrag);
+$('grid').addEventListener('keydown',e=>{const b=e.target.closest('.blk');if(!b)return;const s=st.shifts.find(x=>x.id===b.dataset.s);
+  const k={ArrowLeft:-15,ArrowRight:15}[e.key];
+  if(k){e.preventDefault();change(()=>{if(e.shiftKey)s.b=Math.min(CLOSE,Math.max(s.a+30,s.b+k));else if(s.a+k>=OPEN&&s.b+k<=CLOSE){s.a+=k;s.b+=k}});sel=s.id;render();document.querySelector(`.blk[data-s="${s.id}"]`)?.focus()}
+  if(e.key==='Enter'){sel=s.id;render()}
+  if(e.key==='Delete'){change(()=>{st.shifts=st.shifts.filter(y=>y.id!==s.id)})}
+});
+
+// nauczyciel z panelu na salę
+let cd=null;
+$('chips').addEventListener('pointerdown',e=>{const c=e.target.closest('.chip');if(!c)return;
+  const t=T(c.dataset.chip);cd={t,x:e.clientX,y:e.clientY,g:null};c.setPointerCapture(e.pointerId)});
+$('chips').addEventListener('pointermove',e=>{if(!cd)return;
+  if(!cd.g&&Math.hypot(e.clientX-cd.x,e.clientY-cd.y)>6){cd.g=document.createElement('div');cd.g.className='ghost';cd.g.style.background=cd.t.color;cd.g.textContent=cd.t.ini+' · 4 h';document.body.append(cd.g)}
+  if(cd.g){cd.g.style.left=e.clientX+8+'px';cd.g.style.top=e.clientY+8+'px'}});
+$('chips').addEventListener('pointerup',e=>{if(!cd)return;const c=cd;cd=null;
+  if(!c.g){selT=selT===c.t.id?null:c.t.id;render();return}
+  c.g.remove();
+  const row=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList?.contains('row'));
+  if(!row)return;const tr=row.querySelector('.track');
+  let a=snapM(minutesAt(tr,e.clientX));a=Math.max(OPEN,Math.min(a,CLOSE-240));
+  const ns={id:nid(),t:c.t.id,d:st.view.day,a,b:a+240,r:row.dataset.room};
+  change(()=>st.shifts.push(ns));sel=ns.id;render();
+});
+$('bal').onclick=e=>{const b=e.target.closest('.bl');if(b){selT=selT===b.dataset.t?null:b.dataset.t;render()}};
+
+// ---------- przyciski ----------
+$('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.unabs){change(()=>{st.absences=st.absences.filter(a=>!(a.t===b.dataset.unabs&&a.d===st.view.day))});return}
+  st.view.day=b.dataset.d;sel=null;save();render()};
+$('undo').onclick=()=>{if(!undo.length)return;redo.push(snap());restore(undo.pop());save();render()};
+$('redo').onclick=()=>{if(!redo.length)return;undo.push(snap());restore(redo.pop());save();render()};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!/INPUT|SELECT/.test(document.activeElement.tagName)){if(e.key==='z'){e.preventDefault();$('undo').click()}if(e.key==='y'){e.preventDefault();$('redo').click()}}});
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.view.tab=b.dataset.v;showTab();save();render()};
+function showTab(){const v=st.view.tab;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  $('vDay').hidden=v!=='day';$('vWeek').hidden=v!=='week';$('vSet').hidden=v!=='set'}
+$('wk').onclick=e=>{const c=e.target.closest('td[data-d]');if(!c)return;st.view.day=c.dataset.d;st.view.tab='day';showTab();save();render()};
+$('copy').onclick=async()=>{const c=calc();
+  const txt=st.teachers.map(t=>t.ini+'\t'+DAYS.map(d=>isAbs(t.id,d)?'nieobecna':st.shifts.filter(s=>s.t===t.id&&s.d===d).sort((a,b)=>a.a-b.a).map(s=>`${hm(s.a)}-${hm(s.b)} ${s.r}`).join(', ')).join('\t')+'\t'+h(c.hours[t.id].tot)+'\t'+t.pensum).join('\n');
+  try{await navigator.clipboard.writeText('Nauczyciel\t'+DAYS.join('\t')+'\tSuma h\tPensum\n'+txt);$('copy').textContent='Skopiowano'}catch(e){$('copy').textContent='Nie udało się'}
+  setTimeout(()=>$('copy').textContent='Kopiuj grafik',1800)};
+$('reset').onclick=()=>{const b=snap();st=seed();sel=null;selT=null;commit(b);showTab()};
+
+// ustawienia
+$('vSet').addEventListener('change',e=>{const x=e.target;
+  if(x.dataset.rf){const r=st.rooms[+x.dataset.i];change(()=>{r[x.dataset.rf]=x.type==='checkbox'?x.checked:x.type==='number'?+x.value:x.value})}
+  if(x.dataset.duty)change(()=>{st.duty=x.dataset.duty});
+  if(x.dataset.tf){const t=st.teachers[+x.dataset.i];change(()=>{const f=x.dataset.tf;t[f]=f==='pensum'?+x.value:f==='groups'?x.value.split(/[ ,;]+/).map(s=>s.trim().toUpperCase()).filter(s=>st.rooms.some(r=>r.id===s)):x.value})}
+  if(x.dataset.lim)change(()=>{st.rules[x.dataset.lim]=+x.value});
+});
+$('vSet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.delt){const t=st.teachers[+b.dataset.delt];change(()=>{st.teachers.splice(+b.dataset.delt,1);st.shifts=st.shifts.filter(s=>s.t!==t.id)})}
+  if(b.dataset.edev)openEv(b.dataset.edev)});
+$('addT').onclick=()=>change(()=>{const n=st.teachers.length;st.teachers.push({id:'N'+Date.now().toString(36),ini:'Nowy '+(n+1),pensum:22,groups:[],color:COLORS[n%COLORS.length]})});
+
+// zajęcia
+let evEdit=null;
+function openEv(id){
+  evEdit=id;const e=st.events.find(x=>x.id===id)||{typ:'Rytmika',g:st.rooms[0].id,days:[st.view.day],a:600,b:630,p:'ext',mode:'in'};
+  $('dEvH').textContent=id?'Zmień zajęcia':'Nowe zajęcia';$('evDel').hidden=!id;
+  $('evTyp').value=e.typ;
+  $('evG').innerHTML=st.rooms.map(r=>`<option value="${r.id}"${r.id===e.g?' selected':''}>${esc(r.name)}</option>`).join('');
+  $('evD').innerHTML=DAYS.map(d=>`<label><input type="checkbox" value="${d}"${e.days.includes(d)?' checked':''}>${d}</label>`).join('');
+  $('evOd').value=hm(e.a).padStart(5,'0');$('evDo').value=hm(e.b).padStart(5,'0');
+  $('evP').innerHTML='<option value="ext">osoba spoza grona</option>'+st.teachers.map(t=>`<option value="${t.id}"${t.id===e.p?' selected':''}>${esc(t.ini)}</option>`).join('');
+  if(e.p==='ext')$('evP').value='ext';
+  $('evM').value=e.mode;$('dEv').showModal();
+}
+$('addEv').onclick=()=>openEv(null);
+$('fEv').addEventListener('submit',e=>{if(e.submitter?.value!=='ok')return;
+  const days=[...$('evD').querySelectorAll('input:checked')].map(x=>x.value);
+  const a=m($('evOd').value),b=m($('evDo').value);
+  if(!days.length||b<=a){e.preventDefault();$('evOk').textContent='Sprawdź dni i godziny';setTimeout(()=>$('evOk').textContent='Zapisz',1800);return}
+  const v={typ:$('evTyp').value.trim()||'Zajęcia',g:$('evG').value,days,a,b,p:$('evP').value,mode:$('evM').value};
+  change(()=>{if(evEdit)Object.assign(st.events.find(x=>x.id===evEdit),v);else st.events.push({id:nid(),...v})});
+});
+$('evDel').onclick=()=>{change(()=>{st.events=st.events.filter(x=>x.id!==evEdit)});$('dEv').close()};
+
+// nieobecność
+$('absB').onclick=()=>{$('abT').innerHTML=st.teachers.map(t=>`<option value="${t.id}">${esc(t.ini)}</option>`).join('');
+  $('abD').innerHTML=DAYS.map(d=>`<label><input type="checkbox" value="${d}"${d===st.view.day?' checked':''}>${d}</label>`).join('');$('dAbs').showModal()};
+$('fAbs').addEventListener('submit',e=>{if(e.submitter?.value!=='ok')return;const t=$('abT').value;
+  const days=[...$('abD').querySelectorAll('input:checked')].map(x=>x.value);
+  change(()=>{st.absences=st.absences.filter(a=>a.t!==t).concat(days.map(d=>({t,d})))})});
+
+window.claude?.hot?.snapshot?.(()=>st);
+const boot=d=>{if(d&&d.shifts)st=d;showTab();render()};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(null);
+}
+</script>
+</body>
+</html>
